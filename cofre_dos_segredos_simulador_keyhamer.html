@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cofre dos Segredos & Simulador Keyhamer - Segurança da Informação</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fontes Google: Press Start 2P (Arcade Retrô), Chakra Petch (Gamer Moderno) e JetBrains Mono (Terminal) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@500;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <!-- Tone.js para efeitos sonoros 8-bit/arcade -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        :root {
+            --bg-void: #06080f;
+            --bg-card-solid: #0b0e17;
+            --bg-input-solid: #070910;
+        }
+
+        body {
+            font-family: 'Chakra Petch', sans-serif;
+            background-color: var(--bg-void);
+            background-image:
+                linear-gradient(rgba(34, 211, 238, 0.045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(168, 85, 247, 0.045) 1px, transparent 1px),
+                radial-gradient(circle at 50% 0%, #13192e 0%, #06080f 75%);
+            background-size: 36px 36px, 36px 36px, 100% 100%;
+            min-height: 100vh;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        .font-arcade {
+            font-family: 'Press Start 2P', monospace;
+            line-height: 1.5;
+        }
+
+        .font-mono-hacker {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ========================================================================
+           CONTORNO & SOMBREADO DE ALTO CONTRASTE NAS FONTES (WCAG AAA)
+           Garante legibilidade perfeita independentemente de qualquer brilho LED
+           ======================================================================== */
+        .text-outline-dark {
+            text-shadow:
+                -2px -2px 0 #05070c,
+                 2px -2px 0 #05070c,
+                -2px  2px 0 #05070c,
+                 2px  2px 0 #05070c,
+                 0px  3px 0 #05070c,
+                 0   4px 12px rgba(0, 0, 0, 0.95);
+        }
+
+        .text-outline-sm {
+            text-shadow:
+                -1.5px -1.5px 0 #05070c,
+                 1.5px -1.5px 0 #05070c,
+                -1.5px  1.5px 0 #05070c,
+                 1.5px  1.5px 0 #05070c,
+                 0     2px 8px rgba(0, 0, 0, 0.95);
+        }
+
+        .text-neon-cyan {
+            color: #67e8f9;
+            text-shadow:
+                -2px -2px 0 #05070c,
+                 2px -2px 0 #05070c,
+                -2px  2px 0 #05070c,
+                 2px  2px 0 #05070c,
+                 0 0 12px rgba(34, 211, 238, 0.55);
+        }
+
+        .text-neon-green {
+            color: #4ade80;
+            text-shadow:
+                -2px -2px 0 #05070c,
+                 2px -2px 0 #05070c,
+                -2px  2px 0 #05070c,
+                 2px  2px 0 #05070c,
+                 0 0 12px rgba(74, 222, 128, 0.6);
+        }
+
+        .text-neon-yellow {
+            color: #fde047;
+            text-shadow:
+                -2px -2px 0 #05070c,
+                 2px -2px 0 #05070c,
+                -2px  2px 0 #05070c,
+                 2px  2px 0 #05070c,
+                 0 0 10px rgba(250, 204, 21, 0.5);
+        }
+
+        /* ========================================================================
+           FITA DE LED RGB EXCLUSIVA NA BORDA EXTERNA + MIOLO SÓLIDO ESCURO
+           O interior nunca fica transparente nem muda de cor atrás do texto!
+           ======================================================================== */
+        @keyframes rgbLedBorderFlow {
+            0%   { background-position: 0% 50%; }
+            50%  { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .rgb-led-frame {
+            position: relative;
+            padding: 3px; /* Espessura exata da fita de LED externa */
+            border-radius: 1.5rem;
+            background: linear-gradient(120deg, #06b6d4, #8b5cf6, #ec4899, #10b981, #06b6d4);
+            background-size: 300% 300%;
+            animation: rgbLedBorderFlow 8s ease infinite;
+            box-shadow:
+                0 0 24px rgba(6, 182, 212, 0.25),
+                0 0 40px rgba(139, 92, 246, 0.18);
+        }
+
+        .rgb-led-inner {
+            background-color: #0b0e17; /* Fundo 100% sólido e escuro para contraste máximo */
+            border-radius: calc(1.5rem - 3px);
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Borda LED Verde Hacker para o Modal KEYHAMER */
+        .hacker-led-frame {
+            position: relative;
+            padding: 3px;
+            border-radius: 1.5rem;
+            background: linear-gradient(120deg, #10b981, #22d3ee, #4ade80, #059669, #10b981);
+            background-size: 300% 300%;
+            animation: rgbLedBorderFlow 6s ease infinite;
+            box-shadow: 0 0 32px rgba(16, 185, 129, 0.35);
+        }
+
+        .hacker-led-inner {
+            background-color: #070b0a; /* Fundo 100% sólido no terminal */
+            border-radius: calc(1.5rem - 3px);
+        }
+
+        /* Botões Gamer com Alto Contraste Garantido */
+        .btn-gamer-primary {
+            background: linear-gradient(90deg, #22d3ee 0%, #38bdf8 50%, #67e8f9 100%);
+            color: #05070c;
+            border: 2px solid #a5f3fc;
+            box-shadow: 0 4px 0 #0e7490, 0 0 18px rgba(34, 211, 238, 0.35);
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+        }
+        .btn-gamer-primary:hover {
+            filter: brightness(1.07);
+        }
+        .btn-gamer-primary:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #0e7490;
+        }
+
+        .btn-gamer-lock {
+            background: linear-gradient(90deg, #4ade80 0%, #22c55e 100%);
+            color: #05070c;
+            border: 2px solid #bbf7d0;
+            box-shadow: 0 4px 0 #15803d, 0 0 18px rgba(74, 222, 128, 0.35);
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+        }
+        .btn-gamer-lock:hover:not(:disabled) {
+            filter: brightness(1.07);
+        }
+        .btn-gamer-lock:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #15803d;
+        }
+
+        /* Animação de tremor quando a senha está errada */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* Scanlines CRT muito sutis que não atrapalham a leitura */
+        .crt-scanlines {
+            background-image: linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0) 0%,
+                rgba(255, 255, 255, 0) 50%,
+                rgba(0, 0, 0, 0.18) 50%,
+                rgba(0, 0, 0, 0.18) 100%
+            );
+            background-size: 100% 4px;
+        }
+
+        /* Custom scrollbar escuro */
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #070910;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 9999px;
+            border: 1px solid #334155;
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between p-4 sm:p-6 md:p-8 select-none">
+
+    <!-- Cabeçalho Superior Gamer / Arcade -->
+    <header class="w-full max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-4 pb-4 border-b-2 border-slate-800">
+        <div class="flex items-center gap-3.5">
+            <!-- Ícone Cadeado Pixel/Neon com fundo sólido escuro -->
+            <div class="w-12 h-12 rounded-2xl bg-[#0b0e17] border-2 border-cyan-400 flex items-center justify-center shadow-[0_0_16px_rgba(34,211,238,0.35)] shrink-0">
+                <svg class="w-6 h-6 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-arcade text-sm sm:text-base md:text-lg tracking-wide text-white text-outline-dark">
+                    COFRE DOS <span class="text-neon-cyan">SEGREDOS</span>
+                </h1>
+                <p class="text-xs sm:text-sm font-semibold text-slate-300 text-outline-sm mt-0.5">
+                    🎮 Arena Cibernética • Segurança da Informação
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+            <!-- Botão de Som 8-Bit -->
+            <button id="toggleSoundBtn" type="button" title="Ativar/Desativar Efeitos Sonoros 8-Bit" class="px-3.5 py-2.5 rounded-xl bg-[#0b0e17] hover:bg-slate-900 border-2 border-slate-700 hover:border-cyan-400 text-white text-outline-sm transition flex items-center gap-2 text-xs sm:text-sm font-bold shadow-md">
+                <span id="soundIcon">🔊</span>
+                <span id="soundLabel">SFX: ON</span>
+            </button>
+
+            <!-- Botão para limpar memory cards (dados da turma) -->
+            <button id="resetAllBtn" type="button" title="Apagar todos os perfis salvos neste navegador" class="px-3.5 py-2.5 rounded-xl bg-[#0b0e17] hover:bg-rose-950 border-2 border-slate-700 hover:border-rose-400 text-slate-200 hover:text-white text-outline-sm transition text-xs sm:text-sm font-bold shadow-md">
+                🗑️ Limpar Saves
+            </button>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="w-full max-w-xl mx-auto my-auto py-6">
+
+        <!-- TELA 1: LOGIN / CRIAÇÃO DE PERFIL (COM FITA LED RGB EXTERNA E INTERIOR 100% SÓLIDO) -->
+        <section id="loginView" class="rgb-led-frame transition-all duration-300">
+            <div class="rgb-led-inner p-6 sm:p-8">
+                <div class="text-center mb-6">
+                    <span id="modeBadge" class="inline-block px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-[#070910] text-cyan-300 border border-cyan-400/60 text-outline-sm mb-3">
+                        PLAYER SELECT • NOVO OU EXISTENTE
+                    </span>
+                    <h2 class="font-arcade text-base sm:text-lg text-white text-outline-dark">
+                        ACESSAR O COFRE
+                    </h2>
+                    <p class="text-sm text-slate-200 text-outline-sm mt-2">
+                        Digite seu nickname para criar um novo cofre ou destrancar o seu.
+                    </p>
+                </div>
+
+                <!-- Alerta de Erro / Sucesso com Alto Contraste -->
+                <div id="loginAlert" class="hidden mb-5 p-3.5 rounded-2xl border-2 text-sm font-bold flex items-center gap-3 transition-all text-outline-sm">
+                    <span id="loginAlertIcon" class="text-xl shrink-0">⚠️</span>
+                    <span id="loginAlertText">Mensagem de alerta</span>
+                </div>
+
+                <form id="authForm" class="space-y-4" autocomplete="off">
+                    <!-- Campo Nickname -->
+                    <div>
+                        <label for="nicknameInput" class="block text-sm font-bold uppercase tracking-wider text-cyan-300 text-outline-sm mb-1.5">
+                            🕹️ Nickname / Jogador
+                        </label>
+                        <div class="relative">
+                            <input
+                                type="text"
+                                id="nicknameInput"
+                                placeholder="Ex: cyber_ana, neo_leo..."
+                                maxlength="20"
+                                required
+                                class="w-full px-4 py-3.5 rounded-2xl bg-[#070910] border-2 border-slate-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/30 outline-none text-white font-semibold placeholder-slate-500 transition"
+                            >
+                            <span id="profileStatusTag" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold px-2.5 py-1 rounded-lg text-outline-sm"></span>
+                        </div>
+                    </div>
+
+                    <!-- Campo Senha -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="passwordInput" class="block text-sm font-bold uppercase tracking-wider text-cyan-300 text-outline-sm">
+                                🔑 Senha Secreta
+                            </label>
+                            <button type="button" id="togglePwdVisibility" class="text-xs font-bold text-amber-300 hover:text-amber-200 underline underline-offset-2 text-outline-sm">
+                                Mostrar senha
+                            </button>
+                        </div>
+                        <input
+                            type="password"
+                            id="passwordInput"
+                            placeholder="Apenas letras e números"
+                            maxlength="16"
+                            required
+                            class="w-full px-4 py-3.5 rounded-2xl bg-[#070910] border-2 border-slate-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/30 outline-none text-white placeholder-slate-500 font-mono-hacker font-bold tracking-wider transition"
+                        >
+                        <div class="flex items-center justify-between mt-1.5">
+                            <p class="text-xs font-medium text-slate-300 text-outline-sm">
+                                Use apenas <strong class="text-white">letras (a-z, A-Z) e números (0-9)</strong>.
+                            </p>
+                            <span id="pwdLengthCounter" class="text-xs font-mono-hacker font-bold text-cyan-300 text-outline-sm">0/16</span>
+                        </div>
+                    </div>
+
+                    <!-- Campo Confirmar Senha -->
+                    <div id="confirmPasswordWrapper" class="transition-all duration-200">
+                        <label for="confirmPasswordInput" class="block text-sm font-bold uppercase tracking-wider text-cyan-300 text-outline-sm mb-1.5">
+                            🔁 Confirmar Senha
+                        </label>
+                        <input
+                            type="password"
+                            id="confirmPasswordInput"
+                            placeholder="Repita a senha criada"
+                            maxlength="16"
+                            class="w-full px-4 py-3.5 rounded-2xl bg-[#070910] border-2 border-slate-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/30 outline-none text-white placeholder-slate-500 font-mono-hacker font-bold tracking-wider transition"
+                        >
+                    </div>
+
+                    <!-- Botão Principal Gamer (Texto escuro sobre botão ciano brilhante = contraste máximo) -->
+                    <button
+                        type="submit"
+                        id="loginSubmitBtn"
+                        class="w-full py-4 px-6 mt-3 rounded-2xl btn-gamer-primary font-extrabold text-base uppercase tracking-wider flex items-center justify-center gap-2.5"
+                    >
+                        <span>🔓</span>
+                        <span id="loginBtnText">Criar Cofre e Entrar</span>
+                    </button>
+                </form>
+
+                <!-- Memory Cards (Perfis Salvos na Turma) -->
+                <div id="savedProfilesContainer" class="mt-6 pt-5 border-t-2 border-slate-800 hidden">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="text-xs font-bold uppercase tracking-wider text-purple-300 text-outline-sm">
+                            💾 Memory Cards Salvos (<span id="savedProfilesCount">0</span>)
+                        </span>
+                        <span class="text-[11px] font-semibold text-slate-400">Toque para selecionar</span>
+                    </div>
+                    <div id="savedProfilesList" class="flex flex-wrap gap-2">
+                        <!-- Chips gerados via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TELA 2: ÁREA SECRETA (DENTRO DO COFRE) -->
+        <section id="vaultView" class="hidden hacker-led-frame transition-all duration-300">
+            <div class="hacker-led-inner p-6 sm:p-8">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b-2 border-slate-800">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-[#0b1612] border-2 border-emerald-400 flex items-center justify-center text-2xl shadow-[0_0_15px_rgba(74,222,128,0.3)]">
+                            🛡️
+                        </div>
+                        <div>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-neon-green">
+                                ★ COFRE DESTRANCADO ★
+                            </span>
+                            <h2 class="text-xl sm:text-2xl font-bold text-white text-outline-dark">
+                                Olá, <span id="vaultUserGreeting" class="text-neon-cyan">Agente</span>!
+                            </h2>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="inline-block px-3 py-1.5 rounded-xl bg-[#070910] border-2 border-slate-700 text-xs font-bold text-slate-200 font-mono-hacker text-outline-sm">
+                            Senha: <strong id="vaultPwdMask" class="text-emerald-400">••••</strong>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Área do Segredo -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="secretTextarea" class="block text-base sm:text-lg font-bold text-white text-outline-dark flex items-center gap-2">
+                            <span>🤫</span> Escreva um segredo
+                        </label>
+                        <span id="secretSavedBadge" class="hidden text-xs font-bold text-emerald-300 bg-emerald-950 border border-emerald-400/60 px-2.5 py-1 rounded-full text-outline-sm">
+                            ✓ Segredo salvo
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm font-medium text-slate-300 text-outline-sm">
+                        Escreva uma mensagem secreta que só você pode ler. Depois clique em <strong class="text-emerald-300">Trancar</strong> para proteger seu cofre!
+                    </p>
+
+                    <textarea
+                        id="secretTextarea"
+                        rows="5"
+                        placeholder="Digite aqui seu segredo ultra-secreto..."
+                        class="w-full p-4 rounded-2xl bg-[#070910] border-2 border-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/30 outline-none text-white placeholder-slate-500 text-base font-medium leading-relaxed resize-none transition"
+                    ></textarea>
+
+                    <div class="flex items-center justify-between text-xs font-bold">
+                        <span id="lockHintText" class="text-slate-300 text-outline-sm">Escreva algo acima para liberar o botão Trancar.</span>
+                        <span id="secretCharCount" class="font-mono-hacker text-cyan-300 text-outline-sm">0 caracteres</span>
+                    </div>
+                </div>
+
+                <!-- Botão Trancar -->
+                <div class="mt-6">
+                    <button
+                        type="button"
+                        id="lockVaultBtn"
+                        disabled
+                        class="w-full py-4 px-6 rounded-2xl font-extrabold text-base uppercase tracking-wider flex items-center justify-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400 disabled:border-slate-700 disabled:shadow-none btn-gamer-lock"
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                        <span>Trancar</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Rodapé Discreto -->
+    <footer class="w-full max-w-4xl mx-auto pt-4 border-t-2 border-slate-800/90 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-semibold text-slate-300 text-outline-sm">
+        <p>Cofre dos Segredos • Atividade Educativa de Ciber-Segurança</p>
+        <p class="font-mono-hacker text-slate-300">
+            Terminal Auditoria: <kbd class="px-2 py-0.5 rounded bg-[#0b0e17] border border-slate-600 text-cyan-300">Ctrl</kbd> + <kbd class="px-2 py-0.5 rounded bg-[#0b0e17] border border-slate-600 text-cyan-300">Shift</kbd> + <kbd class="px-2 py-0.5 rounded bg-[#0b0e17] border border-slate-600 text-cyan-300">K</kbd>
+        </p>
+    </footer>
+
+    <!-- BOTÃO SECRETO MOBILE / TABLET (Canto inferior direito, alto contraste) -->
+    <button
+        type="button"
+        id="secretHackerBtn"
+        title="Abrir Simulador Keyhamer (Ctrl + Shift + K)"
+        aria-label="Abrir Simulador Keyhamer"
+        class="fixed bottom-4 right-4 z-40 w-12 h-12 rounded-2xl bg-[#070b0a] hover:bg-emerald-950 border-2 border-emerald-400 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.4)] flex items-center justify-center transition-all duration-200 active:scale-90 font-mono-hacker font-extrabold text-sm"
+    >
+        &gt;_
+    </button>
+
+    <!-- MODAL "KEYHAMER" (SIMULADOR DE ATAQUE DE FORÇA BRUTA COM FUNDO 100% SÓLIDO) -->
+    <div id="keyhamerModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md">
+        <div class="hacker-led-frame w-full max-w-2xl max-h-[92vh] flex flex-col">
+            <div class="hacker-led-inner crt-scanlines font-mono-hacker text-white overflow-hidden flex flex-col max-h-[90vh]">
+                
+                <!-- Barra de Título do Terminal -->
+                <div class="flex items-center justify-between px-5 py-3.5 bg-[#0b1512] border-b-2 border-emerald-500/50">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3 h-3 rounded-full bg-rose-500 border border-black inline-block"></span>
+                        <span class="w-3 h-3 rounded-full bg-amber-400 border border-black inline-block"></span>
+                        <span class="w-3 h-3 rounded-full bg-emerald-400 border border-black inline-block animate-pulse"></span>
+                        <h3 class="ml-2 font-arcade text-xs sm:text-sm tracking-wider text-neon-green">
+                            KEYHAMER v1.0
+                        </h3>
+                    </div>
+                    <button type="button" id="closeKeyhamerBtn" class="px-3 py-1.5 rounded-xl bg-[#070910] hover:bg-rose-950 border border-emerald-500/50 hover:border-rose-400 text-emerald-300 hover:text-white transition text-xs font-extrabold text-outline-sm">
+                        ✕ FECHAR
+                    </button>
+                </div>
+
+                <!-- Corpo do Terminal -->
+                <div class="p-5 sm:p-6 overflow-y-auto space-y-5">
+                    
+                    <!-- Explicação Educativa -->
+                    <div class="p-3.5 rounded-2xl bg-[#0b1512] border border-emerald-500/40 text-xs sm:text-sm text-slate-100 leading-relaxed text-outline-sm">
+                        <strong class="text-neon-green">[SIMULADOR BRUTE-FORCE]:</strong> O <em>Keyhamer</em> acessa o perfil salvo e testa símbolo por símbolo (<span class="text-cyan-300 font-bold">a-z, A-Z, 0-9</span>) na propriedade <code class="bg-black px-1.5 py-0.5 rounded text-amber-300 border border-slate-700">user.password</code> até decifrar a senha!
+                    </div>
+
+                    <!-- Seleção do Perfil Alvo e Botão Iniciar -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                        <div class="sm:col-span-2">
+                            <label for="targetProfileSelect" class="block text-xs font-extrabold uppercase tracking-wider text-neon-green mb-1.5">
+                                🎯 Selecionar Perfil Alvo:
+                            </label>
+                            <select
+                                id="targetProfileSelect"
+                                class="w-full px-3.5 py-3 rounded-xl bg-[#05070c] border-2 border-emerald-500/60 focus:border-emerald-300 outline-none text-white text-sm font-bold"
+                            >
+                                <!-- Populado via JS -->
+                            </select>
+                        </div>
+                        <div>
+                            <button
+                                type="button"
+                                id="startAttackBtn"
+                                class="w-full py-3 px-4 rounded-xl btn-gamer-lock font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                                <span>▶</span>
+                                <span id="startAttackBtnText">Iniciar</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Visor Principal da Quebra de Senha -->
+                    <div class="p-5 rounded-2xl bg-[#05070c] border-2 border-emerald-500/50 text-center space-y-3">
+                        <div class="flex items-center justify-between text-xs font-bold text-outline-sm">
+                            <span class="text-slate-300">ALVO: <strong id="displayTargetName" class="text-cyan-300">---</strong></span>
+                            <span class="text-slate-300">TAMANHO: <strong id="displayTargetLength" class="text-amber-300">0 caracteres</strong></span>
+                        </div>
+
+                        <!-- Slots Animados dos Símbolos -->
+                        <div id="crackerSlotsContainer" class="min-h-[68px] flex flex-wrap items-center justify-center gap-2 py-2">
+                            <span class="text-xs text-slate-400 italic">Aguardando início da varredura...</span>
+                        </div>
+
+                        <!-- Barra de Progresso -->
+                        <div class="w-full bg-[#0b1512] h-3 rounded-full overflow-hidden border border-emerald-500/40">
+                            <div id="attackProgressBar" class="h-full bg-gradient-to-r from-emerald-400 via-cyan-300 to-emerald-400 w-0 transition-all duration-150"></div>
+                        </div>
+                        <p id="attackStatusLine" class="text-xs font-bold text-emerald-300 text-outline-sm min-h-[1rem]">
+                            Pronto para executar teste de força bruta.
+                        </p>
+                    </div>
+
+                    <!-- Painel de Estatísticas Educativas -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="p-3.5 rounded-2xl bg-[#0b1512] border border-emerald-500/35">
+                            <span class="block text-[11px] font-bold uppercase text-emerald-300 text-outline-sm">Testes na Animação</span>
+                            <strong id="statSimulatedTries" class="text-lg sm:text-xl font-extrabold text-white text-outline-sm">0</strong>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-[#0b1512] border border-emerald-500/35">
+                            <span class="block text-[11px] font-bold uppercase text-emerald-300 text-outline-sm">Combinações (62ⁿ)</span>
+                            <strong id="statPossibleCombos" class="text-base sm:text-lg font-extrabold text-neon-cyan break-all">0</strong>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-[#0b1512] border border-emerald-500/35">
+                            <span class="block text-[11px] font-bold uppercase text-emerald-300 text-outline-sm">Tempo Real Estimado</span>
+                            <strong id="statRealTimeEstimate" class="text-sm sm:text-base font-extrabold text-neon-yellow">---</strong>
+                        </div>
+                    </div>
+
+                    <!-- Resultado Final & Lição Educativa -->
+                    <div id="attackResultPanel" class="hidden p-4 rounded-2xl bg-[#0c1d17] border-2 border-emerald-400 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <span class="text-xs font-extrabold uppercase text-neon-green">🔓 Senha Decifrada!</span>
+                                <p class="text-sm font-bold text-white text-outline-sm mt-1">
+                                    Senha encontrada: <code id="crackedPasswordDisplay" class="px-2.5 py-0.5 rounded bg-black text-emerald-300 font-extrabold text-base border border-emerald-400"></code>
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                id="useCrackedPasswordBtn"
+                                class="px-4 py-2.5 rounded-xl btn-gamer-primary font-extrabold text-xs uppercase tracking-wide shrink-0"
+                            >
+                                Testar no Login →
+                            </button>
+                        </div>
+                        <p id="educationalLessonText" class="text-xs sm:text-sm font-medium text-white leading-relaxed border-t border-emerald-500/40 pt-2.5 text-outline-sm">
+                            <!-- Lição dinâmica baseada na complexidade da senha -->
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmação Customizado (Substitui confirm() nativo) -->
+    <div id="confirmResetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="w-full max-w-md bg-[#0b0e17] border-2 border-rose-500/70 rounded-3xl p-6 shadow-2xl space-y-4">
+            <h3 class="text-lg font-bold text-white text-outline-dark flex items-center gap-2">
+                <span>⚠️</span> Apagar todos os saves?
+            </h3>
+            <p class="text-sm text-slate-200 leading-relaxed text-outline-sm">
+                Isso removerá todos os nicknames, senhas e segredos salvos neste navegador. Ideal para reiniciar a atividade com uma nova turma.
+            </p>
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <button type="button" id="cancelResetBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-sm font-bold transition">
+                    Cancelar
+                </button>
+                <button type="button" id="confirmResetBtn" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 border border-rose-400 text-white text-sm font-extrabold transition">
+                    Sim, Apagar Tudo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * APLICAÇÃO EDUCATIVA: COFRE DOS SEGREDOS & SIMULADOR KEYHAMER
+         * Objetivo: Ensinar na prática por que senhas longas e mistas resistem a
+         * ataques de força bruta (brute-force).
+         * ============================================================================
+         */
+
+        // Conjunto de caracteres permitidos na atividade (62 caracteres: a-z, A-Z, 0-9)
+        const CHARSET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        const STORAGE_KEY = "cofre_educativo_perfis_v1";
+        const LAST_USER_KEY = "cofre_educativo_ultimo_usuario";
+
+        // Estado global da aplicação
+        let currentUser = null;
+        let soundEnabled = true;
+        let isAttacking = false;
+        let attackTimer = null;
+
+        // ============================================================================
+        // SINTETIZADOR DE SONS 8-BIT / ARCADE (Tone.js - sem arquivos externos)
+        // ============================================================================
+        let synth = null;
+        function playTone(note, duration = "16n", volume = -14) {
+            if (!soundEnabled || typeof Tone === "undefined") return;
+            try {
+                if (Tone.context.state !== "running") {
+                    Tone.start();
+                }
+                if (!synth) {
+                    synth = new Tone.Synth({
+                        oscillator: { type: "square" }, // Onda quadrada clássica de videogame 8-bit
+                        envelope: { attack: 0.005, decay: 0.07, sustain: 0.04, release: 0.08 }
+                    }).toDestination();
+                }
+                synth.volume.value = volume;
+                synth.triggerAttackRelease(note, duration);
+            } catch (e) {
+                // Ignora bloqueios de áudio antes da interação do usuário
+            }
+        }
+
+        // ============================================================================
+        // GERENCIAMENTO DO LOCALSTORAGE (PERFIS E SEGREDOS)
+        // ============================================================================
+        function getProfiles() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (error) {
+                console.error("Erro ao ler perfis:", error);
+                return {};
+            }
+        }
+
+        function saveProfiles(profiles) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(profiles));
+            } catch (error) {
+                console.error("Erro ao salvar perfis:", error);
+            }
+        }
+
+        function setLastUser(nickname) {
+            localStorage.setItem(LAST_USER_KEY, nickname);
+        }
+
+        function getLastUser() {
+            return localStorage.getItem(LAST_USER_KEY) || "";
+        }
+
+        // Valida se a senha contém apenas letras (a-z, A-Z) e números (0-9)
+        function isValidAlphanumeric(str) {
+            return /^[a-zA-Z0-9]+$/.test(str);
+        }
+
+        // ============================================================================
+        // REFERÊNCIAS DE ELEMENTOS DO DOM
+        // ============================================================================
+        const loginView = document.getElementById("loginView");
+        const vaultView = document.getElementById("vaultView");
+
+        const authForm = document.getElementById("authForm");
+        const nicknameInput = document.getElementById("nicknameInput");
+        const passwordInput = document.getElementById("passwordInput");
+        const confirmPasswordInput = document.getElementById("confirmPasswordInput");
+        const confirmPasswordWrapper = document.getElementById("confirmPasswordWrapper");
+        const profileStatusTag = document.getElementById("profileStatusTag");
+        const modeBadge = document.getElementById("modeBadge");
+        const loginBtnText = document.getElementById("loginBtnText");
+        const togglePwdVisibility = document.getElementById("togglePwdVisibility");
+        const pwdLengthCounter = document.getElementById("pwdLengthCounter");
+
+        const loginAlert = document.getElementById("loginAlert");
+        const loginAlertIcon = document.getElementById("loginAlertIcon");
+        const loginAlertText = document.getElementById("loginAlertText");
+
+        const savedProfilesContainer = document.getElementById("savedProfilesContainer");
+        const savedProfilesCount = document.getElementById("savedProfilesCount");
+        const savedProfilesList = document.getElementById("savedProfilesList");
+
+        // Elementos do Cofre
+        const vaultUserGreeting = document.getElementById("vaultUserGreeting");
+        const vaultPwdMask = document.getElementById("vaultPwdMask");
+        const secretTextarea = document.getElementById("secretTextarea");
+        const secretSavedBadge = document.getElementById("secretSavedBadge");
+        const secretCharCount = document.getElementById("secretCharCount");
+        const lockHintText = document.getElementById("lockHintText");
+        const lockVaultBtn = document.getElementById("lockVaultBtn");
+
+        // Elementos do Modal Keyhamer
+        const keyhamerModal = document.getElementById("keyhamerModal");
+        const secretHackerBtn = document.getElementById("secretHackerBtn");
+        const closeKeyhamerBtn = document.getElementById("closeKeyhamerBtn");
+        const targetProfileSelect = document.getElementById("targetProfileSelect");
+        const startAttackBtn = document.getElementById("startAttackBtn");
+        const startAttackBtnText = document.getElementById("startAttackBtnText");
+        const displayTargetName = document.getElementById("displayTargetName");
+        const displayTargetLength = document.getElementById("displayTargetLength");
+        const crackerSlotsContainer = document.getElementById("crackerSlotsContainer");
+        const attackProgressBar = document.getElementById("attackProgressBar");
+        const attackStatusLine = document.getElementById("attackStatusLine");
+        const statSimulatedTries = document.getElementById("statSimulatedTries");
+        const statPossibleCombos = document.getElementById("statPossibleCombos");
+        const statRealTimeEstimate = document.getElementById("statRealTimeEstimate");
+        const attackResultPanel = document.getElementById("attackResultPanel");
+        const crackedPasswordDisplay = document.getElementById("crackedPasswordDisplay");
+        const useCrackedPasswordBtn = document.getElementById("useCrackedPasswordBtn");
+        const educationalLessonText = document.getElementById("educationalLessonText");
+
+        // ============================================================================
+        // FUNÇÕES DA TELA DE LOGIN / CADASTRO
+        // ============================================================================
+        function showLoginAlert(message, type = "error") {
+            loginAlert.classList.remove(
+                "hidden",
+                "bg-rose-950",
+                "border-rose-400",
+                "text-rose-100",
+                "bg-emerald-950",
+                "border-emerald-400",
+                "text-emerald-100",
+                "animate-shake"
+            );
+            
+            if (type === "error") {
+                loginAlert.classList.add("bg-rose-950", "border-rose-400", "text-rose-100");
+                loginAlertIcon.textContent = "🚫";
+                void loginAlert.offsetWidth;
+                loginAlert.classList.add("animate-shake");
+                playTone("G2", "8n", -12);
+            } else {
+                loginAlert.classList.add("bg-emerald-950", "border-emerald-400", "text-emerald-100");
+                loginAlertIcon.textContent = "✅";
+                playTone("C5", "16n", -15);
+            }
+            loginAlertText.textContent = message;
+        }
+
+        function hideLoginAlert() {
+            loginAlert.classList.add("hidden");
+        }
+
+        // Atualiza dinamicamente a UI conforme o aluno digita o nickname (Novo vs Existente)
+        function updateAuthModeUI() {
+            const rawNick = nicknameInput.value.trim();
+            const normalizedNick = rawNick.toLowerCase();
+            const profiles = getProfiles();
+
+            if (!rawNick) {
+                profileStatusTag.classList.add("hidden");
+                confirmPasswordWrapper.classList.remove("hidden");
+                confirmPasswordInput.required = true;
+                modeBadge.textContent = "PLAYER SELECT • NOVO OU EXISTENTE";
+                modeBadge.className = "inline-block px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-[#070910] text-cyan-300 border border-cyan-400/60 text-outline-sm mb-3";
+                loginBtnText.textContent = "Criar Cofre e Entrar";
+                return;
+            }
+
+            if (profiles[normalizedNick]) {
+                // Perfil já existe -> Modo Login
+                profileStatusTag.textContent = "SAVE ENCONTRADO";
+                profileStatusTag.className = "absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-amber-950 text-amber-300 border border-amber-400 text-outline-sm";
+                confirmPasswordWrapper.classList.add("hidden");
+                confirmPasswordInput.required = false;
+                modeBadge.textContent = "SAVE CARREGADO • DIGITE SUA SENHA";
+                modeBadge.className = "inline-block px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-amber-950 text-amber-300 border border-amber-400 text-outline-sm mb-3";
+                loginBtnText.textContent = "Destrancar Cofre";
+            } else {
+                // Perfil novo -> Modo Criação
+                profileStatusTag.textContent = "NOVO PLAYER";
+                profileStatusTag.className = "absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-400 text-outline-sm";
+                confirmPasswordWrapper.classList.remove("hidden");
+                confirmPasswordInput.required = true;
+                modeBadge.textContent = "CRIANDO NOVO COFRE";
+                modeBadge.className = "inline-block px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-emerald-950 text-emerald-300 border border-emerald-400 text-outline-sm mb-3";
+                loginBtnText.textContent = "Criar Cofre e Entrar";
+            }
+        }
+
+        // Renderiza os chips de perfis salvos (Memory Cards)
+        function renderSavedProfilesChips() {
+            const profiles = getProfiles();
+            const keys = Object.keys(profiles);
+
+            if (keys.length === 0) {
+                savedProfilesContainer.classList.add("hidden");
+                return;
+            }
+
+            savedProfilesContainer.classList.remove("hidden");
+            savedProfilesCount.textContent = keys.length;
+            savedProfilesList.innerHTML = "";
+
+            keys.forEach((key) => {
+                const prof = profiles[key];
+                const hasSecret = prof.secret && prof.secret.trim().length > 0;
+                const chip = document.createElement("button");
+                chip.type = "button";
+                chip.className = "px-3 py-1.5 rounded-xl bg-[#070910] hover:bg-slate-900 border border-slate-600 hover:border-cyan-400 text-xs font-bold text-white text-outline-sm flex items-center gap-1.5 transition";
+                chip.innerHTML = `
+                    <span>${hasSecret ? "🔒" : "💾"}</span>
+                    <span>${prof.displayName}</span>
+                `;
+                chip.title = hasSecret ? "Cofre com segredo trancado" : "Cofre vazio";
+                chip.addEventListener("click", () => {
+                    nicknameInput.value = prof.displayName;
+                    passwordInput.value = "";
+                    confirmPasswordInput.value = "";
+                    hideLoginAlert();
+                    updateAuthModeUI();
+                    passwordInput.focus();
+                    playTone("E5", "32n", -18);
+                });
+                savedProfilesList.appendChild(chip);
+            });
+        }
+
+        // Filtra caracteres inválidos em tempo real nos campos de senha
+        function sanitizePasswordField(inputEl) {
+            const cleaned = inputEl.value.replace(/[^a-zA-Z0-9]/g, "");
+            if (inputEl.value !== cleaned) {
+                inputEl.value = cleaned;
+                showLoginAlert("Use apenas letras (a-z, A-Z) e números (0-9), sem espaços ou símbolos.", "error");
+            }
+            pwdLengthCounter.textContent = `${passwordInput.value.length}/16`;
+        }
+
+        passwordInput.addEventListener("input", () => sanitizePasswordField(passwordInput));
+        confirmPasswordInput.addEventListener("input", () => sanitizePasswordField(confirmPasswordInput));
+        nicknameInput.addEventListener("input", () => {
+            hideLoginAlert();
+            updateAuthModeUI();
+        });
+
+        // Mostrar/ocultar senha no login
+        togglePwdVisibility.addEventListener("click", () => {
+            const isPwd = passwordInput.type === "password";
+            passwordInput.type = isPwd ? "text" : "password";
+            confirmPasswordInput.type = isPwd ? "text" : "password";
+            togglePwdVisibility.textContent = isPwd ? "Ocultar senha" : "Mostrar senha";
+        });
+
+        // Envio do formulário de Login / Criação
+        authForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            hideLoginAlert();
+
+            const displayName = nicknameInput.value.trim();
+            const normalizedNick = displayName.toLowerCase();
+            const password = passwordInput.value;
+            const confirmPassword = confirmPasswordInput.value;
+
+            if (!displayName) {
+                showLoginAlert("Por favor, digite seu Nickname.");
+                return;
+            }
+
+            if (!password || !isValidAlphanumeric(password)) {
+                showLoginAlert("A senha deve conter apenas letras (a-z, A-Z) e números (0-9).");
+                return;
+            }
+
+            const profiles = getProfiles();
+
+            if (profiles[normalizedNick]) {
+                // Perfil existente: verifica senha
+                if (profiles[normalizedNick].password !== password) {
+                    showLoginAlert("SENHA ERRADA! Acesso negado ao cofre.", "error");
+                    passwordInput.value = "";
+                    passwordInput.focus();
+                    pwdLengthCounter.textContent = "0/16";
+                    return;
+                }
+
+                // Senha correta! Abre o cofre
+                setLastUser(normalizedNick);
+                openVault(normalizedNick);
+            } else {
+                // Perfil novo: verifica confirmação de senha
+                if (password !== confirmPassword) {
+                    showLoginAlert("As senhas não coincidem! Digite a mesma senha nos dois campos.", "error");
+                    confirmPasswordInput.focus();
+                    return;
+                }
+
+                // Cria o novo perfil no localStorage
+                profiles[normalizedNick] = {
+                    displayName: displayName,
+                    password: password,
+                    secret: "",
+                    createdAt: new Date().toISOString()
+                };
+                saveProfiles(profiles);
+                setLastUser(normalizedNick);
+                openVault(normalizedNick);
+            }
+        });
+
+        // ============================================================================
+        // FUNÇÕES DA TELA DO COFRE ("ÁREA SECRETA")
+        // ============================================================================
+        function openVault(normalizedNick) {
+            const profiles = getProfiles();
+            const profile = profiles[normalizedNick];
+            if (!profile) return;
+
+            currentUser = normalizedNick;
+            vaultUserGreeting.textContent = profile.displayName;
+            vaultPwdMask.textContent = "•".repeat(profile.password.length) + ` (${profile.password.length})`;
+
+            // Carrega segredo anterior, se existir
+            secretTextarea.value = profile.secret || "";
+            if (profile.secret && profile.secret.trim().length > 0) {
+                secretSavedBadge.classList.remove("hidden");
+            } else {
+                secretSavedBadge.classList.add("hidden");
+            }
+
+            updateSecretLockState();
+
+            // Alterna telas
+            loginView.classList.add("hidden");
+            vaultView.classList.remove("hidden");
+            playTone("E5", "16n", -14);
+            setTimeout(() => playTone("G5", "8n", -14), 85);
+            secretTextarea.focus();
+        }
+
+        function updateSecretLockState() {
+            const text = secretTextarea.value;
+            const hasContent = text.trim().length > 0;
+            secretCharCount.textContent = `${text.length} caractere${text.length === 1 ? "" : "s"}`;
+
+            if (hasContent) {
+                lockVaultBtn.disabled = false;
+                lockHintText.textContent = "Pronto! Clique em Trancar para salvar e fechar.";
+                lockHintText.classList.remove("text-slate-300");
+                lockHintText.classList.add("text-emerald-300");
+            } else {
+                lockVaultBtn.disabled = true;
+                lockHintText.textContent = "Escreva algo acima para liberar o botão Trancar.";
+                lockHintText.classList.add("text-slate-300");
+                lockHintText.classList.remove("text-emerald-300");
+            }
+        }
+
+        secretTextarea.addEventListener("input", () => {
+            secretSavedBadge.classList.add("hidden");
+            updateSecretLockState();
+        });
+
+        // Botão "Trancar": salva segredo e volta para tela de login
+        lockVaultBtn.addEventListener("click", () => {
+            if (!currentUser) return;
+            const secretText = secretTextarea.value;
+            if (secretText.trim().length === 0) return;
+
+            const profiles = getProfiles();
+            if (profiles[currentUser]) {
+                profiles[currentUser].secret = secretText;
+                saveProfiles(profiles);
+                setLastUser(currentUser);
+            }
+
+            playTone("C4", "16n", -12);
+            setTimeout(() => playTone("G3", "8n", -12), 85);
+
+            // Limpa formulário de login e volta para tela inicial
+            currentUser = null;
+            nicknameInput.value = "";
+            passwordInput.value = "";
+            confirmPasswordInput.value = "";
+            pwdLengthCounter.textContent = "0/16";
+            updateAuthModeUI();
+            renderSavedProfilesChips();
+
+            vaultView.classList.add("hidden");
+            loginView.classList.remove("hidden");
+            showLoginAlert("Cofre trancado com segurança! Seu segredo foi protegido.", "success");
+        });
+
+        // ============================================================================
+        // MODAL KEYHAMER: SIMULADOR DE ATAQUE DE FORÇA BRUTA
+        // ============================================================================
+        function openKeyhamerModal() {
+            populateTargetSelector();
+            resetKeyhamerDisplay();
+            keyhamerModal.classList.remove("hidden");
+            keyhamerModal.classList.add("flex");
+            playTone("A4", "32n", -15);
+            setTimeout(() => playTone("E5", "16n", -15), 70);
+        }
+
+        function closeKeyhamerModal() {
+            stopAttackSimulation();
+            keyhamerModal.classList.add("hidden");
+            keyhamerModal.classList.remove("flex");
+        }
+
+        // Atalho de teclado estilo hacker: Ctrl + Shift + K (ou Cmd + Shift + K no Mac)
+        document.addEventListener("keydown", (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === "K" || e.key === "k")) {
+                e.preventDefault();
+                if (keyhamerModal.classList.contains("hidden")) {
+                    openKeyhamerModal();
+                } else {
+                    closeKeyhamerModal();
+                }
+            } else if (e.key === "Escape" && !keyhamerModal.classList.contains("hidden")) {
+                closeKeyhamerModal();
+            }
+        });
+
+        // Botão discreto para mobile/tablet
+        secretHackerBtn.addEventListener("click", openKeyhamerModal);
+        closeKeyhamerBtn.addEventListener("click", closeKeyhamerModal);
+
+        // Preenche o seletor de perfis alvo no modal Keyhamer
+        function populateTargetSelector() {
+            const profiles = getProfiles();
+            const keys = Object.keys(profiles);
+            targetProfileSelect.innerHTML = "";
+
+            if (keys.length === 0) {
+                const opt = document.createElement("option");
+                opt.value = "";
+                opt.textContent = "Nenhum cofre criado ainda (crie um perfil primeiro)";
+                targetProfileSelect.appendChild(opt);
+                startAttackBtn.disabled = true;
+                return;
+            }
+
+            startAttackBtn.disabled = false;
+            const lastUser = currentUser || getLastUser();
+
+            keys.forEach((key) => {
+                const prof = profiles[key];
+                const opt = document.createElement("option");
+                opt.value = key;
+                opt.textContent = `${prof.displayName} (${prof.password.length} caracteres)`;
+                if (key === lastUser) {
+                    opt.selected = true;
+                }
+                targetProfileSelect.appendChild(opt);
+            });
+        }
+
+        // Calcula estatísticas reais de força bruta para fins educativos
+        function calculateBruteForceStats(password) {
+            const len = password.length;
+            const base = CHARSET.length; // 62 possibilidades por posição (a-z, A-Z, 0-9)
+            const totalCombos = Math.pow(base, len);
+
+            let combosFormatted = "";
+            if (totalCombos < 1e9) {
+                combosFormatted = Math.round(totalCombos).toLocaleString("pt-BR");
+            } else {
+                combosFormatted = totalCombos.toExponential(2).replace("+", "");
+            }
+
+            // Supõe um computador moderno testando 10 bilhões (10^10) de senhas por segundo
+            const guessesPerSecond = 1e10;
+            const seconds = totalCombos / guessesPerSecond;
+
+            let timeEstimate = "";
+            let lesson = "";
+
+            if (seconds < 0.001) {
+                timeEstimate = "Instantâneo (< 0,001s)";
+                lesson = "⚠️ ALERTA VERMELHO: Senhas muito curtas (1 a 5 caracteres) são descobertas instantaneamente por computadores! Mesmo misturando letras e números, o tamanho pequeno facilita muito o ataque.";
+            } else if (seconds < 1) {
+                timeEstimate = "Menos de 1 segundo!";
+                lesson = "⚠️ PERIGO: Com apenas 6 caracteres, um computador moderno quebra essa senha em menos de 1 segundo! Aumentar o número de caracteres faz toda a diferença.";
+            } else if (seconds < 60) {
+                timeEstimate = `Cerca de ${Math.ceil(seconds)} segundos`;
+                lesson = "⚡ RÁPIDO DEMAIS: Essa senha resistiria por apenas alguns segundos contra um ataque automatizado. Tente adicionar mais 3 ou 4 caracteres!";
+            } else if (seconds < 3600) {
+                timeEstimate = `Cerca de ${Math.ceil(seconds / 60)} minutos`;
+                lesson = "🕒 VULNERÁVEL: Alguns minutos são suficientes para um programa descobrir essa senha. Que tal deixar ela maior?";
+            } else if (seconds < 86400 * 30) {
+                const hours = Math.round(seconds / 3600);
+                timeEstimate = hours < 24 ? `${hours} horas` : `${Math.round(hours / 24)} dias`;
+                lesson = "🛡️ RAZOÁVEL, MAS PODE MELHORAR: Já dá trabalho para um invasor, mas com 10 ou mais caracteres misturados ela ficaria praticamente invencível!";
+            } else if (seconds < 86400 * 365 * 100) {
+                const years = Math.round(seconds / (86400 * 365));
+                timeEstimate = years <= 1 ? "Cerca de 1 ano" : `${years.toLocaleString("pt-BR")} anos`;
+                lesson = "💪 SENHA FORTE! Olha o poder da matemática: cada caractere extra multiplica as possibilidades por 62!";
+            } else {
+                const centuries = seconds / (86400 * 365 * 100);
+                timeEstimate = centuries > 1e6 ? "Milhões de Séculos! 🏆" : `${Math.round(centuries).toLocaleString("pt-BR")} Séculos! 🏆`;
+                lesson = "🏆 SENHA ULTRA-FORTE! Na prática, o Keyhamer só conseguiu mostrar ela rápido porque esta é uma simulação educativa que testa posição por posição. Na vida real, levaria séculos!";
+            }
+
+            return { combosFormatted, timeEstimate, lesson };
+        }
+
+        function resetKeyhamerDisplay() {
+            stopAttackSimulation();
+            attackResultPanel.classList.add("hidden");
+            attackProgressBar.style.width = "0%";
+            statSimulatedTries.textContent = "0";
+
+            const targetKey = targetProfileSelect.value;
+            const profiles = getProfiles();
+            const target = profiles[targetKey];
+
+            if (!target) {
+                displayTargetName.textContent = "---";
+                displayTargetLength.textContent = "0 caracteres";
+                statPossibleCombos.textContent = "0";
+                statRealTimeEstimate.textContent = "---";
+                crackerSlotsContainer.innerHTML = `<span class="text-xs text-slate-400 italic">Crie um perfil na tela de login para testar o ataque.</span>`;
+                attackStatusLine.textContent = "Nenhum alvo disponível.";
+                return;
+            }
+
+            const pwd = target.password;
+            const stats = calculateBruteForceStats(pwd);
+
+            displayTargetName.textContent = target.displayName;
+            displayTargetLength.textContent = `${pwd.length} caractere${pwd.length === 1 ? "" : "s"}`;
+            statPossibleCombos.textContent = stats.combosFormatted;
+            statRealTimeEstimate.textContent = stats.timeEstimate;
+            attackStatusLine.textContent = "Alvo travado. Clique em INICIAR para começar a decifrar.";
+
+            // Cria os slots visuais vazios ([ ? ]) com alto contraste
+            crackerSlotsContainer.innerHTML = "";
+            for (let i = 0; i < pwd.length; i++) {
+                const slot = document.createElement("div");
+                slot.id = `crack-slot-${i}`;
+                slot.className = "w-10 h-12 sm:w-11 sm:h-14 rounded-xl bg-[#0b1512] border-2 border-emerald-500/50 flex items-center justify-center text-xl sm:text-2xl font-extrabold text-emerald-400 text-outline-sm transition-all duration-150";
+                slot.textContent = "?";
+                crackerSlotsContainer.appendChild(slot);
+            }
+        }
+
+        targetProfileSelect.addEventListener("change", resetKeyhamerDisplay);
+
+        function stopAttackSimulation() {
+            isAttacking = false;
+            if (attackTimer) {
+                clearInterval(attackTimer);
+                attackTimer = null;
+            }
+            startAttackBtn.disabled = !targetProfileSelect.value;
+            startAttackBtnText.textContent = "Iniciar";
+        }
+
+        // Executa a animação educativa símbolo por símbolo
+        startAttackBtn.addEventListener("click", () => {
+            if (isAttacking) return;
+
+            const targetKey = targetProfileSelect.value;
+            const profiles = getProfiles();
+            const target = profiles[targetKey];
+            if (!target) return;
+
+            resetKeyhamerDisplay();
+            isAttacking = true;
+            startAttackBtn.disabled = true;
+            startAttackBtnText.textContent = "Atacando...";
+
+            const realPassword = target.password;
+            const totalChars = realPassword.length;
+            let currentIndex = 0;
+            let charsetPointer = 0;
+            let simulatedTries = 0;
+
+            const stepDelay = totalChars <= 6 ? 22 : 14;
+
+            attackTimer = setInterval(() => {
+                if (!isAttacking) return;
+
+                const currentSlot = document.getElementById(`crack-slot-${currentIndex}`);
+                const targetChar = realPassword[currentIndex];
+                const candidateChar = CHARSET[charsetPointer];
+
+                simulatedTries++;
+                statSimulatedTries.textContent = simulatedTries.toLocaleString("pt-BR");
+
+                // Destaca o slot atual sendo testado (amarelo arcade de alto contraste sobre fundo escuro)
+                currentSlot.classList.remove("border-emerald-500/50", "text-emerald-400", "bg-[#0b1512]");
+                currentSlot.classList.add("border-amber-400", "text-amber-300", "bg-amber-950", "scale-105");
+                currentSlot.textContent = candidateChar;
+
+                attackStatusLine.textContent = `Testando posição [${currentIndex + 1}/${totalChars}] -> '${candidateChar}'...`;
+
+                if (simulatedTries % 3 === 0) {
+                    playTone("C6", "64n", -26);
+                }
+
+                // Verifica se o símbolo testado bate com a letra real daquela posição
+                if (candidateChar === targetChar) {
+                    // Encontrou o caractere! Trava em verde neon brilhante com fundo escuro sólido
+                    currentSlot.classList.remove("border-amber-400", "text-amber-300", "bg-amber-950", "scale-105");
+                    currentSlot.classList.add("border-emerald-400", "text-neon-green", "bg-emerald-950");
+                    currentSlot.textContent = targetChar;
+
+                    playTone("G5", "32n", -15);
+
+                    currentIndex++;
+                    charsetPointer = 0;
+
+                    const progressPercent = Math.round((currentIndex / totalChars) * 100);
+                    attackProgressBar.style.width = `${progressPercent}%`;
+
+                    // Verifica se todas as letras já foram descobertas
+                    if (currentIndex >= totalChars) {
+                        clearInterval(attackTimer);
+                        attackTimer = null;
+                        isAttacking = false;
+                        startAttackBtn.disabled = false;
+                        startAttackBtnText.textContent = "Testar Novamente";
+
+                        attackStatusLine.textContent = "ACESSO COMPROMETIDO! Todas as posições foram decifradas.";
+                        playTone("C5", "16n", -12);
+                        setTimeout(() => playTone("E5", "16n", -12), 80);
+                        setTimeout(() => playTone("G5", "8n", -12), 160);
+
+                        // Exibe painel de resultado e lição educativa
+                        const stats = calculateBruteForceStats(realPassword);
+                        crackedPasswordDisplay.textContent = realPassword;
+                        educationalLessonText.textContent = stats.lesson;
+                        attackResultPanel.classList.remove("hidden");
+
+                        // Configura botão para testar a senha descoberta diretamente no login
+                        useCrackedPasswordBtn.onclick = () => {
+                            closeKeyhamerModal();
+                            vaultView.classList.add("hidden");
+                            loginView.classList.remove("hidden");
+                            currentUser = null;
+
+                            nicknameInput.value = target.displayName;
+                            passwordInput.value = realPassword;
+                            passwordInput.type = "text";
+                            togglePwdVisibility.textContent = "Ocultar senha";
+                            pwdLengthCounter.textContent = `${realPassword.length}/16`;
+                            updateAuthModeUI();
+                            showLoginAlert(`Senha de "${target.displayName}" preenchida pelo Keyhamer! Clique em Destrancar Cofre.`, "error");
+                        };
+                    }
+                } else {
+                    charsetPointer++;
+                    if (charsetPointer >= CHARSET.length) {
+                        charsetPointer = 0;
+                    }
+                }
+            }, stepDelay);
+        });
+
+        // ============================================================================
+        // CONTROLES GERAIS (SOM E REINICIAR TURMA)
+        // ============================================================================
+        const toggleSoundBtn = document.getElementById("toggleSoundBtn");
+        const soundIcon = document.getElementById("soundIcon");
+        const soundLabel = document.getElementById("soundLabel");
+
+        toggleSoundBtn.addEventListener("click", () => {
+            soundEnabled = !soundEnabled;
+            soundIcon.textContent = soundEnabled ? "🔊" : "🔇";
+            soundLabel.textContent = soundEnabled ? "SFX: ON" : "SFX: OFF";
+            if (soundEnabled) playTone("C5", "32n", -15);
+        });
+
+        const resetAllBtn = document.getElementById("resetAllBtn");
+        const confirmResetModal = document.getElementById("confirmResetModal");
+        const cancelResetBtn = document.getElementById("cancelResetBtn");
+        const confirmResetBtn = document.getElementById("confirmResetBtn");
+
+        resetAllBtn.addEventListener("click", () => {
+            confirmResetModal.classList.remove("hidden");
+            confirmResetModal.classList.add("flex");
+        });
+
+        cancelResetBtn.addEventListener("click", () => {
+            confirmResetModal.classList.add("hidden");
+            confirmResetModal.classList.remove("flex");
+        });
+
+        confirmResetBtn.addEventListener("click", () => {
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(LAST_USER_KEY);
+            currentUser = null;
+            nicknameInput.value = "";
+            passwordInput.value = "";
+            confirmPasswordInput.value = "";
+            pwdLengthCounter.textContent = "0/16";
+            hideLoginAlert();
+            updateAuthModeUI();
+            renderSavedProfilesChips();
+
+            vaultView.classList.add("hidden");
+            loginView.classList.remove("hidden");
+            confirmResetModal.classList.add("hidden");
+            confirmResetModal.classList.remove("flex");
+        });
+
+        // ============================================================================
+        // INICIALIZAÇÃO DA PÁGINA
+        // ============================================================================
+        window.addEventListener("DOMContentLoaded", () => {
+            updateAuthModeUI();
+            renderSavedProfilesChips();
+        });
+    </script>
+</body>
+</html>
